@@ -1,0 +1,66 @@
+replicaCount: 1
+
+image:
+  repository: "navindujay/k3d-petal-and-bow"
+  tag: "3853731ca7fb600332078ca2e53e8cc0d4242872"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: dockerhub-secret
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: petal-and-bow.localhost
+      paths:
+        - path: /
+          pathType: Prefix
+
+probes:
+  readiness:
+    path: /healthz
+  liveness:
+    path: /healthz
+
+env:
+  - name: DB_PATH
+    value: /data/studio.db
+  - name: APP_USERNAME
+    valueFrom:
+      secretKeyRef:
+        name: petal-and-bow-api
+        key: app-username
+  - name: APP_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: petal-and-bow-api
+        key: app-password
+
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+podSecurityContext:
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+
+persistence:
+  enabled: true
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  size: 1Gi
+  mountPath: /data
+
+tailscaleIngress:
+  enabled: true
+  hostname: petal-and-bow
