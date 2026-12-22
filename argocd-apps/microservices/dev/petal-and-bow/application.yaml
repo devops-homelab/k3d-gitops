@@ -13,6 +13,11 @@ spec:
         releaseName: k3d-petal-and-bow
         valueFiles:
           - ../dev/petal-and-bow/values.yaml
+    - repoURL: https://github.com/devops-homelab/k3d-gitops
+      targetRevision: main
+      path: charts/microservices/dev/petal-and-bow/resources
+      directory:
+        recurse: true
   destination:
     server: https://kubernetes.default.svc
     namespace: microservices-dev
