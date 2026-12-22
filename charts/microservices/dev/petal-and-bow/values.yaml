@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: "navindujay/k3d-petal-and-bow"
-  tag: "a2105a54be0c9114f3b21dd713bb8876c86f8a35"
+  tag: "cc25f6b9a6ae0083f3e7009c067d6776e5e8623f"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
