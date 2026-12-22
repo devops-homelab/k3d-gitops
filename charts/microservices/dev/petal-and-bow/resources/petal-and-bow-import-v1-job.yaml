@@ -1,0 +1,93 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: petal-and-bow-import-v1
+  namespace: microservices-dev
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: dockerhub-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: import
+          image: navindujay/k3d-petal-and-bow:a2105a54be0c9114f3b21dd713bb8876c86f8a35
+          command: ["node", "--input-type=commonjs", "-e"]
+          args:
+            - |
+              const {DatabaseSync} = require('node:sqlite')
+              const {readFileSync} = require('node:fs')
+              const assert = require('node:assert/strict')
+              const db = new DatabaseSync('/data/studio.db')
+              try {
+                db.exec('PRAGMA busy_timeout=15000; BEGIN IMMEDIATE')
+                db.exec('CREATE TABLE IF NOT EXISTS studio(id INTEGER PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL)')
+                db.exec('CREATE TABLE IF NOT EXISTS studio_imports(id TEXT PRIMARY KEY, applied_at TEXT DEFAULT CURRENT_TIMESTAMP)')
+                const key = 'studio-v1'
+                if (!db.prepare('SELECT 1 FROM studio_imports WHERE id=?').get(key)) {
+                  const {records,defaults} = JSON.parse(readFileSync('/seed/payload.json','utf8'))
+                  const row = db.prepare('SELECT rev,data FROM studio WHERE id=1').get()
+                  const data = row ? JSON.parse(row.data) : defaults
+                  assert(Array.isArray(data) && Array.isArray(records) && records.length > 0)
+                  const ids = new Set(data.map(x=>x.id))
+                  for (const record of records) {
+                    assert(typeof record.id === 'string' && !ids.has(record.id), 'Record ID conflict')
+                    ids.add(record.id)
+                    data.push(record)
+                  }
+                  for (const record of records) {
+                    if (record.event) assert(ids.has(record.event))
+                    if (record.vendor) assert(ids.has(record.vendor))
+                  }
+                  db.prepare('INSERT INTO studio(id,rev,data) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET rev=excluded.rev,data=excluded.data')
+                    .run((row?.rev ?? 0)+1,JSON.stringify(data))
+                  db.prepare('INSERT INTO studio_imports(id) VALUES(?)').run(key)
+                  db.exec('COMMIT')
+                  console.log('Studio import committed:',records.length,'records')
+                } else {
+                  db.exec('COMMIT')
+                  console.log('Studio import already applied')
+                }
+              } catch {
+                if (db.isTransaction) db.exec('ROLLBACK')
+                console.error('Studio import failed. Check the database, import source and record IDs.')
+                process.exitCode = 1
+              } finally {
+                db.close()
+              }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: seed
+              mountPath: /seed
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: k3d-petal-and-bow-data
+        - name: seed
+          secret:
+            secretName: petal-and-bow-import-v1
+            defaultMode: 0440
