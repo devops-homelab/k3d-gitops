@@ -1,0 +1,29 @@
+replicaCount: 1
+
+image:
+  repository: "navindujay/k3d-seren-gems"
+  tag: "c5eaf075e6388357c714b141529a8b0c032bc156"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets:
+  - name: dockerhub-secret
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: true
+  className: traefik
+  hosts:
+    - host: seren-gems.localhost
+      paths:
+        - path: /
+          pathType: Prefix
+
+probes:
+  readiness:
+    path: /index.html
+  liveness:
+    path: /index.html
+
