@@ -2,7 +2,7 @@ replicaCount: 1
 
 image:
   repository: "navindujay/k3d-seren-gems"
-  tag: "c5eaf075e6388357c714b141529a8b0c032bc156"
+  tag: "446b68d13055ae5037ce2c221a1f5668036f9229"
   pullPolicy: IfNotPresent
 
 imagePullSecrets:
